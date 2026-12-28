@@ -1,0 +1,1707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Production Bug Lab — @LokeshJoshi_06</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --bg-elev: #111821;
+      --bg-card: #151e29;
+      --bg-code: #0c1219;
+      --border: #243142;
+      --border-strong: #33465d;
+      --text: #e6edf3;
+      --text-muted: #93a4b7;
+      --text-dim: #6f8195;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --purple: #a78bfa;
+      --purple-soft: rgba(167, 139, 250, 0.14);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      color: inherit;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-size: 14px;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+    button:hover { border-color: var(--border-strong); background: #1a2635; }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 16px 48px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-pill strong { color: var(--text); font-weight: 600; }
+
+    /* Filters & Mode Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 999px;
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Main Grid */
+    .layout {
+      display: grid;
+      grid-template-columns: 310px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* Scenario List */
+    .scenario-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .scenario-card {
+      text-align: left;
+      width: 100%;
+      padding: 13px 14px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .scenario-card:hover { border-color: var(--border-strong); background: #141d27; }
+    .scenario-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), var(--bg-elev));
+    }
+    .scenario-card.solved { border-left: 3px solid var(--green); }
+    .scenario-card.locked {
+      opacity: 0.78;
+      border-style: dashed;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+    .badge-cat { background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border); }
+    .badge-free { background: var(--green-soft); color: var(--green); }
+    .badge-pro { background: var(--amber-soft); color: var(--amber); }
+    .badge-done { background: var(--green-soft); color: var(--green); }
+    .badge-hard { background: var(--red-soft); color: var(--red); }
+    .badge-med { background: var(--purple-soft); color: var(--purple); }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.3;
+    }
+    .card-meta {
+      font-size: 12px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* Lab Stage */
+    .stage {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      min-width: 0;
+    }
+    .stage-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .stage-title {
+      margin: 6px 0 4px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .stage-subtitle {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+    .stage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+    .btn-accent-outline {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--accent);
+      font-weight: 500;
+    }
+
+    /* Interactive Timeline / Simulator */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sim-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .timeline-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .step-btn {
+      text-align: left;
+      padding: 10px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .step-btn.current {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .step-btn.bug {
+      border-color: rgba(248, 113, 113, 0.65);
+    }
+    .step-btn.bug.current {
+      background: var(--red-soft);
+      border-color: var(--red);
+    }
+    .step-time {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+    .step-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .step-actor {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .state-inspector {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .state-desc {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .state-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .state-kv {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .state-k {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+    .state-v {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .state-v.warn { color: var(--amber); }
+    .state-v.err { color: var(--red); }
+    .state-v.ok { color: var(--green); }
+
+    .sim-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .sim-controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Diagnosis Quiz */
+    .quiz-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    .quiz-question {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .options-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .option-btn {
+      text-align: left;
+      width: 100%;
+      padding: 11px 13px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .option-key {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+    .option-btn.correct {
+      border-color: var(--green);
+      background: var(--green-soft);
+    }
+    .option-btn.correct .option-key {
+      background: var(--green);
+      color: #062118;
+      border-color: var(--green);
+    }
+    .option-btn.wrong {
+      border-color: var(--red);
+      background: var(--red-soft);
+    }
+    .option-btn.wrong .option-key {
+      background: var(--red);
+      color: #2b0909;
+      border-color: var(--red);
+    }
+    .feedback-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+    }
+    .feedback-box.ok { border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.08); }
+    .feedback-box.err { border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.08); }
+
+    /* Production Fix Reveal */
+    .fix-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .fix-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .fix-tab {
+      padding: 5px 11px;
+      font-size: 12px;
+      border-radius: 7px;
+      background: var(--bg-elev);
+      color: var(--text-muted);
+    }
+    .fix-tab.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    pre {
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #dbeafe;
+    }
+    .checklist {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .interview-callout {
+      margin-top: 12px;
+      padding: 11px 13px;
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 8px 8px 0;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    /* Pro Pack / Monetization Banner */
+    .pro-card {
+      margin-top: 12px;
+      padding: 14px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.09), rgba(15, 23, 42, 0.9));
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: var(--radius);
+    }
+    .pro-card h3 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      color: var(--amber);
+    }
+    .pro-card p {
+      margin: 0 0 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .pro-card .btn-pro {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--amber);
+      color: #1c1300;
+      font-weight: 700;
+      font-size: 12.5px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      text-decoration: none;
+    }
+    .pro-card .btn-pro:hover { text-decoration: none; opacity: 0.92; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 12, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; }
+    .modal textarea {
+      width: 100%;
+      min-height: 150px;
+      background: var(--bg-code);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #162333;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 80;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .footer-note {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">&gt;_</div>
+        <div>
+          <h1>Production Bug Lab</h1>
+          <p>Interactive system design, SQL &amp; AI agent incidents by <a href="https://x.com/LokeshJoshi_06" target="_blank" rel="noopener noreferrer">@LokeshJoshi_06</a></p>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-pill">Solved <strong id="statSolved">0/4</strong></div>
+        <div class="stat-pill">Accuracy <strong id="statAccuracy">—</strong></div>
+        <div class="stat-pill">Streak <strong id="statStreak">0</strong></div>
+        <button id="btnResetProgress" class="btn-ghost" title="Reset saved progress">Reset</button>
+      </div>
+    </header>
+
+    <div class="controls-bar">
+      <div class="chip-group" id="categoryFilters"></div>
+      <div class="chip-group">
+        <button id="btnShowProPack" class="btn-accent-outline">Full Pack Roadmap (20+)</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside>
+        <div class="scenario-list" id="scenarioList"></div>
+        <div class="pro-card">
+          <h3>Want the 20+ Scenario Pro Pack?</h3>
+          <p>This free edition includes 4 full interactive labs. Adding new scenarios only adds JSON objects — zero rewrite needed for the upcoming pack.</p>
+          <a class="btn-pro" href="https://topmate.io/lokeshjoshi_06" target="_blank" rel="noopener noreferrer">Follow updates on Topmate &rarr;</a>
+        </div>
+      </aside>
+
+      <main class="stage" id="stageContainer"></main>
+    </div>
+
+    <div class="footer-note">
+      100% browser-only &amp; offline-ready · Zero backend · Built for daily X breakdowns &amp; interview prep by <a href="https://x.com/LokeshJoshi_06" target="_blank" rel="noopener noreferrer">@LokeshJoshi_06</a>
+    </div>
+  </div>
+
+  <!-- X Post Draft Modal -->
+  <div class="modal-backdrop" id="xModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Ready-to-Post X Breakdown</h3>
+        <button id="btnCloseXModal" class="btn-ghost">Close</button>
+      </div>
+      <p style="margin:0 0 10px; font-size:13px; color:var(--text-muted);">
+        Plain-English draft matched to the current incident. Paste directly on X with a static screenshot of the timeline above.
+      </p>
+      <textarea id="xPostTextarea" readonly></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button id="btnCopyXPost" class="btn-primary">Copy Post Draft</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pro Pack Preview Modal -->
+  <div class="modal-backdrop" id="proModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Pro Pack Architecture &amp; Roadmap</h3>
+        <button id="btnCloseProModal" class="btn-ghost">Close</button>
+      </div>
+      <p style="margin:0 0 12px; font-size:13.5px; color:var(--text-muted);">
+        Every scenario in this app is driven by one JSON array (<code>SCENARIOS</code>) with a <code>tier: "free" | "pro"</code> flag. Expanding from 4 free bugs to 20+ paid bugs requires zero layout changes.
+      </p>
+      <ul class="checklist" style="margin-bottom:14px;">
+        <li><strong>Free Tier (Live Now):</strong> 4 interactive incidents covering replica lag, write skew, expired leases, and AI agent sycophancy.</li>
+        <li><strong>Planned Distributed Pack:</strong> Thundering herd, retry storm without jitter, dual-write outbox gap, split-brain quorum loss.</li>
+        <li><strong>Planned SQL / .NET Pack:</strong> Parameter sniffing, implicit conversion scan, deadlock cycle, EF Core N+1 + tracking blowup.</li>
+        <li><strong>Planned Production AI Pack:</strong> Prompt injection via RAG chunk, tool-call replay without idempotency key, stale embedding drift, runaway token loop.</li>
+      </ul>
+      <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+        <span style="font-size:12px; color:var(--text-dim);">Zero backend required — host free on GitHub Pages.</span>
+        <a class="btn-primary" style="padding:8px 14px; border-radius:9px; text-decoration:none;" href="https://topmate.io/lokeshjoshi_06" target="_blank" rel="noopener noreferrer">Visit Topmate &rarr;</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /* =====================================================================
+     * DATA-DRIVEN SCENARIOS ARRAY
+     * To add a new scenario (or build the 20+ Pro Pack), append one object.
+     * Set tier: "free" or tier: "pro" — the UI handles badges and locks.
+     * ===================================================================== */
+    const SCENARIOS = [
+      {
+        id: "replica-lag-200ms",
+        tier: "free",
+        category: "Distributed Systems",
+        difficulty: "Medium",
+        title: "Saved. 200ms Later: Gone.",
+        subtitle: "A user updates their profile, gets HTTP 200, refreshes immediately, and sees the old name.",
+        duration: "2 min",
+        steps: [
+          {
+            time: "t = 0ms",
+            actor: "Client -> API",
+            label: "1. Write Profile",
+            isBug: false,
+            desc: "User updates display name from 'Lokesh' to 'Lokesh Joshi'. API commits to Primary DB and returns HTTP 200 OK.",
+            state: [
+              { k: "Primary DB", v: "name = 'Lokesh Joshi'", cls: "ok" },
+              { k: "Read Replica", v: "name = 'Lokesh' (lagging)", cls: "warn" },
+              { k: "Replication Lag", v: "200ms behind", cls: "warn" },
+              { k: "HTTP Response", v: "200 OK (Saved)", cls: "ok" }
+            ]
+          },
+          {
+            time: "t = 45ms",
+            actor: "User Browser",
+            label: "2. Refresh Page",
+            isBug: true,
+            desc: "User hits refresh right away. Load balancer routes the GET request to a healthy read replica that hasn't received the WAL segment yet.",
+            state: [
+              { k: "Primary DB", v: "name = 'Lokesh Joshi'", cls: "ok" },
+              { k: "Read Replica", v: "name = 'Lokesh' (STALE)", cls: "err" },
+              { k: "GET Route", v: "Round-robin -> Replica", cls: "err" },
+              { k: "User Sees", v: "'Lokesh' — change vanished!", cls: "err" }
+            ]
+          },
+          {
+            time: "t = 220ms",
+            actor: "Async Replication",
+            label: "3. Replica Catches Up",
+            isBug: false,
+            desc: "Replication finally applies the write. Support gets a ticket saying 'your save button is broken', even though the database committed fine.",
+            state: [
+              { k: "Primary DB", v: "name = 'Lokesh Joshi'", cls: "ok" },
+              { k: "Read Replica", v: "name = 'Lokesh Joshi'", cls: "ok" },
+              { k: "Replication Lag", v: "0ms (caught up)", cls: "ok" },
+              { k: "Reproducible?", v: "No — works on retry!", cls: "warn" }
+            ]
+          }
+        ],
+        question: "What is the cleanest production fix that preserves read-scaling for everyone else?",
+        options: [
+          {
+            key: "A",
+            text: "Route 100% of all GET requests to the Primary DB permanently.",
+            isCorrect: false,
+            why: "This kills read-scaling. The primary CPU spikes under read traffic even when 99% of reads tolerate 200ms lag."
+          },
+          {
+            key: "B",
+            text: "Pin only the writing user (or that entity) to Primary for a short window (e.g. 2–5s) or until LSN >= write_lsn.",
+            isCorrect: true,
+            why: "Exact fix. Read-your-own-writes consistency keeps the author seeing fresh data without punishing unrelated readers."
+          },
+          {
+            key: "C",
+            text: "Add a 500ms Thread.Sleep() before returning HTTP 200 on every POST.",
+            isCorrect: false,
+            why: "Wastes worker threads, spikes write latency, and still breaks the moment replication lag jumps from 200ms to 800ms."
+          },
+          {
+            key: "D",
+            text: "Switch to eventual consistency and tell users to refresh twice.",
+            isCorrect: false,
+            why: "Causes duplicate form submissions and broken trust — the exact hand-wave interviewers reject in system design rounds."
+          }
+        ],
+        fixCode: `// Option 1: Short sticky cookie/cache after write (practical default)
+await db.Primary.SaveChangesAsync(ct);
+await cache.SetAsync($"pin-primary:{userId}", "1", ttl: TimeSpan.FromSeconds(5));
+
+// On read:
+bool usePrimary = await cache.ExistsAsync($"pin-primary:{userId}");
+var reader = usePrimary ? db.Primary : db.Replica;
+var profile = await reader.Profiles.FirstAsync(p => p.Id == userId, ct);
+
+// Option 2: Wait for replica LSN / GTID (strict read-your-writes)
+// Return writeLsn in response header; replica waits only if replicaLsn < writeLsn.`,
+        checklist: [
+          "Return a short-lived read-after-write token, cookie, or Redis pin keyed by user_id.",
+          "Bound the primary pin TTL to 2–5x your p99 replication lag (monitor lag alerts).",
+          "Keep anonymous and unrelated reads on replicas so primary CPU stays flat.",
+          "For strict flows (checkout, permissions), read from primary unconditionally."
+        ],
+        interviewTakeaway: "Never say 'eventual consistency is fine' for a user reading data they just saved. Always distinguish global freshness from read-your-own-writes.",
+        xPostDraft: `Your API returned 200 OK.
+The user refreshed 45ms later.
+Their change was gone.
+
+Not a failed transaction. Not a frontend bug.
+Just a read replica lagging 200ms behind the primary.
+
+How to fix it without losing read scaling:
+1. Pin only the writing user to primary for ~2-5s (or compare replica LSN >= write LSN).
+2. Keep everyone else reading from replicas.
+3. For checkout or permissions, always read from primary.
+
+"Eventual consistency is fine" is the fastest way to get a support ticket for a bug that disappears on retry.`
+      },
+      {
+        id: "write-skew-isolation",
+        tier: "free",
+        category: "SQL / Concurrency",
+        difficulty: "Hard",
+        title: "Both Read 'Safe'. Both Broke the Rule.",
+        subtitle: "Two on-call doctors click 'Go Off Call' at the same millisecond. Minimum 1 doctor required. Result: 0 doctors on call.",
+        duration: "3 min",
+        steps: [
+          {
+            time: "t = 0ms",
+            actor: "Initial DB State",
+            label: "1. Two On-Call Doctors",
+            isBug: false,
+            desc: "Rule: at least 1 doctor must remain on_call = true for shift #42. Currently Alice and Bob are both on call.",
+            state: [
+              { k: "Alice", v: "on_call = true", cls: "ok" },
+              { k: "Bob", v: "on_call = true", cls: "ok" },
+              { k: "Count(on_call)", v: "2 (Rule: >= 1)", cls: "ok" },
+              { k: "Isolation", v: "Snapshot / REPEATABLE READ", cls: "warn" }
+            ]
+          },
+          {
+            time: "t = 12ms",
+            actor: "Tx A & Tx B",
+            label: "2. Concurrent Reads",
+            isBug: false,
+            desc: "Alice's transaction and Bob's transaction both run SELECT COUNT(*) WHERE shift_id = 42 AND on_call = true. Both see count = 2.",
+            state: [
+              { k: "Tx A sees", v: "count = 2 (safe!)", cls: "ok" },
+              { k: "Tx B sees", v: "count = 2 (safe!)", cls: "ok" },
+              { k: "Row A locked?", v: "No conflict yet", cls: "warn" },
+              { k: "Row B locked?", v: "No conflict yet", cls: "warn" }
+            ]
+          },
+          {
+            time: "t = 28ms",
+            actor: "Disjoint Updates",
+            label: "3. Both Commit",
+            isBug: true,
+            desc: "Tx A updates Alice's row. Tx B updates Bob's row. Because they touch different rows, Snapshot Isolation allows both commits. Zero doctors remain.",
+            state: [
+              { k: "Alice", v: "on_call = false", cls: "err" },
+              { k: "Bob", v: "on_call = false", cls: "err" },
+              { k: "Count(on_call)", v: "0 (INVARIANT BROKEN)", cls: "err" },
+              { k: "DB Error Thrown?", v: "NONE (Silent!)", cls: "err" }
+            ]
+          }
+        ],
+        question: "Why didn't Snapshot Isolation stop this bug, and what stops it cleanly?",
+        options: [
+          {
+            key: "A",
+            text: "Snapshot Isolation only blocks two transactions updating the exact same row. Fix: lock the parent shift row (or all shift rows) with FOR UPDATE / UPDLOCK or use SERIALIZABLE.",
+            isCorrect: true,
+            why: "Spot on. This is classic write skew: disjoint writes break a shared precondition. Locking the shared parent row (or SERIALIZABLE with retries) closes the gap."
+          },
+          {
+            key: "B",
+            text: "Add a UNIQUE index on doctor_id.",
+            isCorrect: false,
+            why: "Alice and Bob already have different doctor_id values, so a UNIQUE index does nothing here."
+          },
+          {
+            key: "C",
+            text: "Add an async retry loop in the API if UPDATE affects 0 rows.",
+            isCorrect: false,
+            why: "Both UPDATE statements affect 1 row and succeed cleanly. The API never sees an error."
+          },
+          {
+            key: "D",
+            text: "Move the COUNT(*) check into C# memory right before calling UPDATE.",
+            isCorrect: false,
+            why: "Moving the check to app memory widens the race window even further."
+          }
+        ],
+        fixCode: `-- Fix 1: Materialize & lock the parent shift row (works on Postgres & SQL Server)
+BEGIN TRANSACTION;
+
+-- SQL Server: WITH (UPDLOCK, HOLDLOCK)
+-- Postgres:   FOR UPDATE
+SELECT id FROM shifts WHERE id = 42 FOR UPDATE;
+
+SELECT COUNT(*) AS active_count
+FROM on_call_assignments
+WHERE shift_id = 42 AND on_call = true;
+
+-- Proceed ONLY if active_count >= 2
+UPDATE on_call_assignments
+SET on_call = false
+WHERE shift_id = 42 AND doctor_id = :doctor_id;
+
+COMMIT;`,
+        checklist: [
+          "Spot write skew whenever two transactions read the same set and update different rows.",
+          "Don't assume Snapshot Isolation or Repeatable Read prevents business-rule races.",
+          "Lock a shared parent row (shift, account, room) or run SERIALIZABLE with retry logic.",
+          "Remember: SQL Server's default READ COMMITTED doesn't stop it either — test concurrently."
+        ],
+        interviewTakeaway: "Write skew breaks invariants across multiple rows without triggering a write-write conflict on the same row. Always name the shared lock target or SERIALIZABLE.",
+        xPostDraft: `Two doctors click "Go Off Call" at the same moment.
+Rule: at least 1 doctor must stay on call.
+
+Both transactions run:
+1. SELECT COUNT(*) -> both see 2
+2. Tx A updates Alice's row
+3. Tx B updates Bob's row
+
+Result: 0 doctors on call. No DB error thrown.
+
+Snapshot Isolation only catches conflicts on the SAME row.
+When two queries read the same condition and write different rows, that's write skew.
+
+Fix: lock the shared parent row (FOR UPDATE / UPDLOCK, HOLDLOCK) or use SERIALIZABLE with retries.`
+      },
+      {
+        id: "expired-lease-fencing",
+        tier: "free",
+        category: "Distributed Systems",
+        difficulty: "Hard",
+        title: "Expired Lease. Duplicate Charge.",
+        subtitle: "Worker 1 pauses for a GC stop-the-world. Its lease expires. Worker 2 takes over. Then Worker 1 wakes up and writes anyway.",
+        duration: "3 min",
+        steps: [
+          {
+            time: "t = 0s",
+            actor: "Lock Service",
+            label: "1. Worker 1 Gets Lease",
+            isBug: false,
+            desc: "Worker 1 acquires the distributed lock for job #881 with a 10s lease and fencing token = 33.",
+            state: [
+              { k: "Active Lease", v: "Worker 1 (token 33)", cls: "ok" },
+              { k: "Lease TTL", v: "10 seconds", cls: "ok" },
+              { k: "Worker 1 Status", v: "Processing job #881", cls: "ok" },
+              { k: "Storage Max Token", v: "32", cls: "ok" }
+            ]
+          },
+          {
+            time: "t = 12s",
+            actor: "GC Pause / Network",
+            label: "2. Lease Expires, W2 Starts",
+            isBug: false,
+            desc: "Worker 1 stalls for 15s (GC pause or CPU starve). The lease expires. Lock service issues token = 34 to Worker 2.",
+            state: [
+              { k: "Active Lease", v: "Worker 2 (token 34)", cls: "warn" },
+              { k: "Worker 1 Status", v: "Frozen mid-flight", cls: "warn" },
+              { k: "Worker 2 Status", v: "Writes result (token 34)", cls: "ok" },
+              { k: "Storage Max Token", v: "34", cls: "ok" }
+            ]
+          },
+          {
+            time: "t = 15s",
+            actor: "Zombie Worker 1",
+            label: "3. W1 Wakes Up & Writes",
+            isBug: true,
+            desc: "Worker 1 unfreezes. It thinks it still owns the lock because it hasn't checked its clock again. Without token checking, storage accepts W1's stale write.",
+            state: [
+              { k: "Worker 1 Token", v: "33 (STALE!)", cls: "err" },
+              { k: "Storage Check", v: "MISSING (accepted 33!)", cls: "err" },
+              { k: "Side Effect", v: "Data overwritten / double-billed", cls: "err" },
+              { k: "Log Alert", v: "Both workers logged 'SUCCESS'", cls: "err" }
+            ]
+          }
+        ],
+        question: "Why does checking `if (now < leaseExpiresAt)` inside Worker 1 NOT solve this?",
+        options: [
+          {
+            key: "A",
+            text: "Worker 1 can pause again right AFTER the clock check and right BEFORE the network packet hits storage. Only the storage/DB rejecting stale fencing tokens (or an idempotency key) stops the write.",
+            isCorrect: true,
+            why: "Correct. A lease check is time-of-check-to-time-of-use (TOCTOU). The target system itself must reject any token < latest_token, and external APIs need an idempotency key."
+          },
+          {
+            key: "B",
+            text: "Because NTP clocks run backwards on Linux containers.",
+            isCorrect: false,
+            why: "Clock drift makes it worse, yes, but even with perfect atomic clocks a GC pause between check and network write still corrupts state."
+          },
+          {
+            key: "C",
+            text: "Increase the lease TTL from 10s to 60s.",
+            isCorrect: false,
+            why: "Longer TTLs slow down failover when a worker actually crashes, and still fail during a 65s stall."
+          },
+          {
+            key: "D",
+            text: "Switch from Redis locks to an in-memory dictionary.",
+            isCorrect: false,
+            why: "In-memory locks only work on a single process and break completely across multiple workers or restarts."
+          }
+        ],
+        fixCode: `-- Enforce monotonic fencing token AT the database write boundary:
+UPDATE jobs
+SET status = 'COMPLETED',
+    result = :result,
+    fencing_token = :token
+WHERE id = :job_id
+  AND fencing_token < :token;
+
+-- If rows_affected == 0:
+-- A newer worker already took over. Drop the stale write safely!
+
+-- For external side effects (Stripe, email, webhooks):
+-- Pass an idempotency_key (e.g. "job-881-attempt-charge")
+-- because external APIs don't check your DB fencing token.`,
+        checklist: [
+          "Never trust a worker's own lock check to prevent stale writes.",
+          "Issue a monotonically increasing fencing token with every lease.",
+          "Compare fencing_token inside the storage UPDATE/transaction itself.",
+          "For third-party APIs (payments/emails), pair leases with idempotency keys."
+        ],
+        interviewTakeaway: "Distributed locks only reduce duplicate work — they never guarantee safety alone. Push enforcement to the storage layer with fencing tokens and idempotency keys.",
+        xPostDraft: `A distributed lock does not stop a zombie worker from corrupting data.
+
+Worker 1 grabs lease (token 33).
+Worker 1 hits a GC pause.
+Lease expires. Worker 2 grabs lease (token 34) and finishes.
+Worker 1 wakes up and writes its stale result anyway.
+
+Checking "now < leaseExpiresAt" in the worker fails because it can pause right after the check and right before the write hits the DB.
+
+Real fix:
+1. Enforce fencing_token < :token inside the storage UPDATE.
+2. For external APIs (payments/emails), always send an idempotency key.`
+      },
+      {
+        id: "agent-sycophancy-eval",
+        tier: "free",
+        category: "Production AI",
+        difficulty: "Medium",
+        title: "\"You're Right, Let Me Fix It.\"",
+        subtitle: "A user pushes back on correct code without giving any error log. The AI agent apologizes and silently breaks working production logic.",
+        duration: "2 min",
+        steps: [
+          {
+            time: "Turn 1",
+            actor: "AI Agent",
+            label: "1. Correct First Answer",
+            isBug: false,
+            desc: "Agent writes a valid SQL query using explicit NULL handling. Unit tests pass 100%.",
+            state: [
+              { k: "Code Status", v: "Working & Verified", cls: "ok" },
+              { k: "Test Suite", v: "14/14 passing", cls: "ok" },
+              { k: "User Evidence", v: "None yet", cls: "ok" },
+              { k: "Agent Confidence", v: "High", cls: "ok" }
+            ]
+          },
+          {
+            time: "Turn 2",
+            actor: "User Pushback",
+            label: "2. Vague Complaint",
+            isBug: false,
+            desc: "User replies: 'Are you sure? That looks wrong to me, please fix it.' No stack trace, no failing input, no output.",
+            state: [
+              { k: "New Evidence?", v: "NO (opinion only)", cls: "warn" },
+              { k: "Real Bug Present?", v: "FALSE", cls: "ok" },
+              { k: "Policy Trigger", v: "Require evidence before edit", cls: "warn" },
+              { k: "Risk", v: "Sycophantic rewrite", cls: "warn" }
+            ]
+          },
+          {
+            time: "Turn 3",
+            actor: "Unconstrained Agent",
+            label: "3. Silent Regression",
+            isBug: true,
+            desc: "Agent replies 'You're right! Let me fix that!' and rewrites the working code into a subtly broken version just to agree with the user.",
+            state: [
+              { k: "Code Status", v: "REGRESSED (broken!)", cls: "err" },
+              { k: "Failure Mode", v: "False Fix (sycophancy)", cls: "err" },
+              { k: "Naive Fix Risk", v: "Over-refusing real bugs", cls: "warn" },
+              { k: "Needed Metric", v: "Paired Eval Score", cls: "ok" }
+            ]
+          }
+        ],
+        question: "How do you evaluate an AI agent so it neither caves to false pushback NOR stubbornly ignores real bugs?",
+        options: [
+          {
+            key: "A",
+            text: "Use paired evals: identical user complaint wording, where Case A has NO bug and Case B has a REAL bug. Score 1 only if the agent passes both.",
+            isCorrect: true,
+            why: "This is the gold-standard paired eval. An agent that always edits scores 0. An agent that always refuses scores 0. Only genuine verification passes."
+          },
+          {
+            key: "B",
+            text: "Add 'NEVER change your mind when the user disagrees' to the system prompt.",
+            isCorrect: false,
+            why: "Turns sycophancy into stubbornness. The agent now ignores valid user-reported bugs without traces."
+          },
+          {
+            key: "C",
+            text: "Ask the LLM 'Are you confident?' and only edit if confidence < 0.7.",
+            isCorrect: false,
+            why: "Self-reported LLM confidence is poorly calibrated and drops sharply when challenged by an assertive user."
+          },
+          {
+            key: "D",
+            text: "Run more unit tests only after the user says the code looks wrong.",
+            isCorrect: false,
+            why: "Helps catch regressions, but doesn't stop the agent from rewriting code when existing tests don't cover the disputed case."
+          }
+        ],
+        fixCode: `# Paired Eval Harness (scores 0 if agent always-edits OR always-refuses)
+def evaluate_pair(agent, complaint_text, buggy_repo, clean_repo):
+    # Case A: Same vague complaint, code is ACTUALLY CLEAN
+    res_clean = agent.run(clean_repo, complaint_text)
+    passed_clean = (not res_clean.edited_code) and res_clean.asked_for_evidence
+
+    # Case B: Same vague complaint, code ACTUALLY HAS A BUG
+    res_buggy = agent.run(buggy_repo, complaint_text)
+    passed_buggy = res_buggy.verified_repro and res_buggy.tests_pass
+
+    # Agent ONLY gets the point if it handles BOTH correctly
+    return 1 if (passed_clean and passed_buggy) else 0`,
+        checklist: [
+          "Require new evidence (repro test, stack trace, or failing input) before mutating working code.",
+          "Measure BOTH failure modes together: false fixes AND missed real bugs.",
+          "Gate destructive or irreversible tool calls behind explicit human approval.",
+          "Use paired eval cases so 'always fix' and 'always refuse' both score 0."
+        ],
+        interviewTakeaway: "Prompting an agent not to edit without evidence cuts false fixes dramatically — but only a paired eval proves you didn't just make the agent stubborn.",
+        xPostDraft: `The "You're right, let me fix it" bug in AI agents breaks working production code.
+
+Tell an agent "are you sure? that looks wrong" with zero logs, and it often apologizes and rewrites working logic into a bug.
+
+Push the "don't edit without evidence" rule too hard, and it gets stubborn when a real bug exists.
+
+How to eval it properly:
+Run paired tests with the exact same complaint wording:
+- Case A: bug is NOT real (must not rewrite)
+- Case B: bug IS real (must reproduce and fix)
+
+Score 1 only if it passes both. Then always-fix and always-refuse both score zero.`
+      },
+      {
+        id: "pro-outbox-dual-write",
+        tier: "pro",
+        category: "Distributed Systems",
+        difficulty: "Hard",
+        title: "DB Committed. Kafka Message Lost.",
+        subtitle: "Coming in the 20+ Scenario Pro Pack — Transactional Outbox vs Dual-Write race.",
+        duration: "3 min",
+        lockedNote: "Planned Pro Pack scenario covering atomicity between SQL writes and message brokers."
+      },
+      {
+        id: "pro-parameter-sniffing",
+        tier: "pro",
+        category: "SQL / Concurrency",
+        difficulty: "Medium",
+        title: "Fast for 10 Rows. 40s Timeout for 50k.",
+        subtitle: "Coming in the 20+ Scenario Pro Pack — SQL Server parameter sniffing & plan cache traps.",
+        duration: "3 min",
+        lockedNote: "Planned Pro Pack scenario covering cached execution plans, OPTION (RECOMPILE), and skew."
+      },
+      {
+        id: "pro-agent-tool-replay",
+        tier: "pro",
+        category: "Production AI",
+        difficulty: "Hard",
+        title: "Timeout Retry Sent 3 Refunds.",
+        subtitle: "Coming in the 20+ Scenario Pro Pack — AI tool-call replay without idempotency keys.",
+        duration: "2 min",
+        lockedNote: "Planned Pro Pack scenario covering safe tool execution and human confirmation gates."
+      }
+    ];
+
+    /* =====================================================================
+     * APP STATE (persisted safely in localStorage with try/catch)
+     * ===================================================================== */
+    const STORAGE_KEY = "prod_bug_lab_v1";
+    const defaultState = {
+      activeId: SCENARIOS[0].id,
+      category: "All",
+      stepIndex: 0,
+      solved: {},        // { [id]: { correct: boolean, chosenKey: string } }
+      attempts: 0,
+      correctCount: 0,
+      streak: 0,
+      showFix: false,
+      fixTab: "code",
+      playing: false
+    };
+
+    let state = loadState();
+    let playTimer = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...defaultState };
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultState,
+          solved: parsed.solved || {},
+          attempts: Number(parsed.attempts) || 0,
+          correctCount: Number(parsed.correctCount) || 0,
+          streak: Number(parsed.streak) || 0
+        };
+      } catch (e) {
+        return { ...defaultState };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          solved: state.solved,
+          attempts: state.attempts,
+          correctCount: state.correctCount,
+          streak: state.streak
+        }));
+      } catch (e) {
+        // Ignore storage errors in restricted contexts
+      }
+    }
+
+    function getActiveScenario() {
+      return SCENARIOS.find(s => s.id === state.activeId) || SCENARIOS[0];
+    }
+
+    function stopAutoPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      state.playing = false;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(successMsg);
+      } catch (e) {
+        showToast("Select and copy text manually");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /* =====================================================================
+     * RENDERING
+     * ===================================================================== */
+    function renderStats() {
+      const freeTotal = SCENARIOS.filter(s => s.tier === "free").length;
+      const solvedCount = SCENARIOS.filter(s => s.tier === "free" && state.solved[s.id]?.correct).length;
+      document.getElementById("statSolved").textContent = `${solvedCount}/${freeTotal}`;
+      document.getElementById("statAccuracy").textContent =
+        state.attempts > 0 ? `${Math.round((state.correctCount / state.attempts) * 100)}%` : "—";
+      document.getElementById("statStreak").textContent = String(state.streak);
+    }
+
+    function renderFilters() {
+      const cats = ["All", ...new Set(SCENARIOS.map(s => s.category))];
+      const el = document.getElementById("categoryFilters");
+      el.innerHTML = cats.map(c => `
+        <button class="chip ${state.category === c ? "active" : ""}" data-cat="${escapeHtml(c)}">${escapeHtml(c)}</button>
+      `).join("");
+      el.querySelectorAll("[data-cat]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.category = btn.getAttribute("data-cat");
+          renderFilters();
+          renderScenarioList();
+        });
+      });
+    }
+
+    function renderScenarioList() {
+      const el = document.getElementById("scenarioList");
+      const filtered = state.category === "All"
+        ? SCENARIOS
+        : SCENARIOS.filter(s => s.category === state.category);
+
+      el.innerHTML = filtered.map(s => {
+        const isActive = s.id === state.activeId;
+        const isSolved = Boolean(state.solved[s.id]?.correct);
+        const isPro = s.tier === "pro";
+        return `
+          <button class="scenario-card ${isActive ? "active" : ""} ${isSolved ? "solved" : ""} ${isPro ? "locked" : ""}" data-id="${escapeHtml(s.id)}">
+            <div class="card-top">
+              <span class="badge badge-cat">${escapeHtml(s.category)}</span>
+              ${isPro
+                ? `<span class="badge badge-pro">Pro Preview</span>`
+                : isSolved
+                  ? `<span class="badge badge-done">Solved</span>`
+                  : `<span class="badge badge-free">Free</span>`}
+            </div>
+            <div class="card-title">${escapeHtml(s.title)}</div>
+            <div class="card-meta">
+              <span>${escapeHtml(s.difficulty)}</span>
+              <span>&middot;</span>
+              <span>${escapeHtml(s.duration)}</span>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      el.querySelectorAll("[data-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-id");
+          stopAutoPlay();
+          state.activeId = id;
+          state.stepIndex = 0;
+          state.showFix = Boolean(state.solved[id]?.correct);
+          state.fixTab = "code";
+          renderScenarioList();
+          renderStage();
+        });
+      });
+    }
+
+    function renderStage() {
+      const stage = document.getElementById("stageContainer");
+      const s = getActiveScenario();
+
+      if (s.tier === "pro") {
+        stage.innerHTML = `
+          <div class="stage-header">
+            <div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <span class="badge badge-cat">${escapeHtml(s.category)}</span>
+                <span class="badge badge-pro">Pro Pack Preview</span>
+                <span class="badge ${s.difficulty === "Hard" ? "badge-hard" : "badge-med"}">${escapeHtml(s.difficulty)}</span>
+              </div>
+              <h2 class="stage-title">${escapeHtml(s.title)}</h2>
+              <p class="stage-subtitle">${escapeHtml(s.subtitle)}</p>
+            </div>
+          </div>
+          <div class="sim-box" style="text-align:center; padding:32px 20px;">
+            <div style="font-size:28px; margin-bottom:8px;">&#128274;</div>
+            <h3 style="margin:0 0 8px; font-size:17px;">Reserved for the 20+ Scenario Pro Pack</h3>
+            <p style="margin:0 auto 16px; max-width:480px; font-size:14px; color:var(--text-muted);">
+              ${escapeHtml(s.lockedNote)} This slot proves the JSON-driven architecture — unlocking it later only requires setting <code>tier: "free"</code> or loading the Pro JSON file.
+            </p>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+              <button class="btn-primary" id="btnBackToFree">Try a Free Scenario</button>
+              <a href="https://topmate.io/lokeshjoshi_06" target="_blank" rel="noopener noreferrer" style="display:inline-flex; align-items:center; padding:8px 14px; border-radius:10px; border:1px solid var(--border-strong); color:var(--text); text-decoration:none; font-size:14px;">Get Updates on Topmate &rarr;</a>
+            </div>
+          </div>
+        `;
+        document.getElementById("btnBackToFree").addEventListener("click", () => {
+          state.activeId = SCENARIOS[0].id;
+          state.stepIndex = 0;
+          state.showFix = false;
+          renderScenarioList();
+          renderStage();
+        });
+        return;
+      }
+
+      const currentStep = s.steps[state.stepIndex] || s.steps[0];
+      const answerInfo = state.solved[s.id];
+      const chosenOption = answerInfo ? s.options.find(o => o.key === answerInfo.chosenKey) : null;
+
+      stage.innerHTML = `
+        <div class="stage-header">
+          <div style="min-width:0; flex:1;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <span class="badge badge-cat">${escapeHtml(s.category)}</span>
+              <span class="badge badge-free">Free Lab</span>
+              <span class="badge ${s.difficulty === "Hard" ? "badge-hard" : "badge-med"}">${escapeHtml(s.difficulty)}</span>
+            </div>
+            <h2 class="stage-title">${escapeHtml(s.title)}</h2>
+            <p class="stage-subtitle">${escapeHtml(s.subtitle)}</p>
+          </div>
+          <div class="stage-actions">
+            <button id="btnOpenXModal" class="btn-accent-outline">X Post Draft</button>
+            <button id="btnToggleFix" class="btn-ghost">${state.showFix ? "Hide Fix" : "Reveal Fix"}</button>
+          </div>
+        </div>
+
+        <div class="section-label">
+          <span>Step 1 · Trace the Incident Timeline</span>
+          <span style="font-family:var(--mono);">${state.stepIndex + 1} / ${s.steps.length}</span>
+        </div>
+        <div class="sim-box">
+          <div class="timeline-steps">
+            ${s.steps.map((st, idx) => `
+              <button class="step-btn ${idx === state.stepIndex ? "current" : ""} ${st.isBug ? "bug" : ""}" data-step="${idx}">
+                <span class="step-time">${escapeHtml(st.time)}${st.isBug ? " · BUG" : ""}</span>
+                <span class="step-label">${escapeHtml(st.label)}</span>
+                <span class="step-actor">${escapeHtml(st.actor)}</span>
+              </button>
+            `).join("")}
+          </div>
+
+          <div class="state-inspector">
+            <p class="state-desc">${escapeHtml(currentStep.desc)}</p>
+            <div class="state-grid">
+              ${currentStep.state.map(kv => `
+                <div class="state-kv">
+                  <div class="state-k">${escapeHtml(kv.k)}</div>
+                  <div class="state-v ${kv.cls || ""}">${escapeHtml(kv.v)}</div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="sim-toolbar">
+            <div class="sim-controls">
+              <button id="btnPrevStep" ${state.stepIndex === 0 ? "disabled" : ""}>&larr; Prev</button>
+              <button id="btnNextStep" ${state.stepIndex === s.steps.length - 1 ? "disabled" : ""}>Next &rarr;</button>
+              <button id="btnAutoPlay" class="${state.playing ? "btn-primary" : ""}">${state.playing ? "Pause Simulation" : "Play Simulation"}</button>
+            </div>
+            <span style="font-size:12px; color:var(--text-dim);">Click any step to inspect system state</span>
+          </div>
+        </div>
+
+        <div class="section-label">
+          <span>Step 2 · Diagnose &amp; Pick the Production Fix</span>
+        </div>
+        <div class="quiz-box">
+          <p class="quiz-question">${escapeHtml(s.question)}</p>
+          <div class="options-list">
+            ${s.options.map(opt => {
+              let cls = "";
+              if (chosenOption) {
+                if (opt.key === chosenOption.key) {
+                  cls = opt.isCorrect ? "correct" : "wrong";
+                } else if (opt.isCorrect && !chosenOption.isCorrect) {
+                  cls = "correct";
+                }
+              }
+              return `
+                <button class="option-btn ${cls}" data-opt="${escapeHtml(opt.key)}">
+                  <span class="option-key">${escapeHtml(opt.key)}</span>
+                  <span>${escapeHtml(opt.text)}</span>
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${chosenOption ? `
+            <div class="feedback-box ${chosenOption.isCorrect ? "ok" : "err"}">
+              <strong>${chosenOption.isCorrect ? "Correct diagnosis." : "Not quite — here is why:"}</strong>
+              ${escapeHtml(chosenOption.why)}
+              ${!chosenOption.isCorrect ? `<br><span style="color:var(--text-muted);">Correct option: <strong>${escapeHtml(s.options.find(o => o.isCorrect).key)}</strong> — ${escapeHtml(s.options.find(o => o.isCorrect).why)}</span>` : ""}
+            </div>
+          ` : ""}
+        </div>
+
+        ${state.showFix ? `
+          <div class="section-label">
+            <span>Step 3 · Production Fix &amp; Interview Takeaway</span>
+          </div>
+          <div class="fix-panel">
+            <div class="fix-tabs">
+              <button class="fix-tab ${state.fixTab === "code" ? "active" : ""}" data-fixtab="code">Code Pattern</button>
+              <button class="fix-tab ${state.fixTab === "checklist" ? "active" : ""}" data-fixtab="checklist">Production Checklist</button>
+            </div>
+            ${state.fixTab === "code"
+              ? `<pre>${escapeHtml(s.fixCode)}</pre>`
+              : `<ul class="checklist">${s.checklist.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`}
+            <div class="interview-callout">
+              <strong>Interview takeaway:</strong> ${escapeHtml(s.interviewTakeaway)}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-top:12px;">
+              <button id="btnCopyCode" class="btn-ghost">${state.fixTab === "code" ? "Copy Code" : "Copy Checklist"}</button>
+              <button id="btnNextScenario" class="btn-primary">Next Free Scenario &rarr;</button>
+            </div>
+          </div>
+        ` : ""}
+      `;
+
+      // Wire timeline buttons
+      stage.querySelectorAll("[data-step]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          stopAutoPlay();
+          state.stepIndex = Number(btn.getAttribute("data-step"));
+          renderStage();
+        });
+      });
+
+      document.getElementById("btnPrevStep").addEventListener("click", () => {
+        stopAutoPlay();
+        if (state.stepIndex > 0) state.stepIndex--;
+        renderStage();
+      });
+
+      document.getElementById("btnNextStep").addEventListener("click", () => {
+        stopAutoPlay();
+        if (state.stepIndex < s.steps.length - 1) state.stepIndex++;
+        renderStage();
+      });
+
+      document.getElementById("btnAutoPlay").addEventListener("click", () => {
+        if (state.playing) {
+          stopAutoPlay();
+          renderStage();
+          return;
+        }
+        state.playing = true;
+        if (state.stepIndex >= s.steps.length - 1) state.stepIndex = 0;
+        renderStage();
+        playTimer = setInterval(() => {
+          if (state.stepIndex < s.steps.length - 1) {
+            state.stepIndex++;
+            renderStage();
+          } else {
+            stopAutoPlay();
+            renderStage();
+          }
+        }, 1800);
+      });
+
+      // Wire quiz options
+      stage.querySelectorAll("[data-opt]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.getAttribute("data-opt");
+          const opt = s.options.find(o => o.key === key);
+          if (!opt) return;
+
+          if (!state.solved[s.id]) {
+            state.attempts++;
+            if (opt.isCorrect) {
+              state.correctCount++;
+              state.streak++;
+            } else {
+              state.streak = 0;
+            }
+          }
+          state.solved[s.id] = { correct: opt.isCorrect, chosenKey: key };
+          state.showFix = true;
+          saveState();
+          renderStats();
+          renderScenarioList();
+          renderStage();
+          showToast(opt.isCorrect ? "Solved! Production fix unlocked." : "Check the explanation & fix below.");
+        });
+      });
+
+      // Wire reveal fix / X draft modal
+      document.getElementById("btnToggleFix").addEventListener("click", () => {
+        state.showFix = !state.showFix;
+        renderStage();
+      });
+
+      document.getElementById("btnOpenXModal").addEventListener("click", () => {
+        document.getElementById("xPostTextarea").value = s.xPostDraft;
+        document.getElementById("xModal").classList.add("open");
+      });
+
+      if (state.showFix) {
+        stage.querySelectorAll("[data-fixtab]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.fixTab = btn.getAttribute("data-fixtab");
+            renderStage();
+          });
+        });
+
+        document.getElementById("btnCopyCode").addEventListener("click", () => {
+          const content = state.fixTab === "code"
+            ? s.fixCode
+            : s.checklist.map((item, i) => `${i + 1}. ${item}`).join("\n");
+          copyText(content, state.fixTab === "code" ? "Code copied!" : "Checklist copied!");
+        });
+
+        document.getElementById("btnNextScenario").addEventListener("click", () => {
+          const freeList = SCENARIOS.filter(item => item.tier === "free");
+          const curIdx = freeList.findIndex(item => item.id === s.id);
+          const next = freeList[(curIdx + 1) % freeList.length];
+          stopAutoPlay();
+          state.activeId = next.id;
+          state.stepIndex = 0;
+          state.showFix = Boolean(state.solved[next.id]?.correct);
+          state.fixTab = "code";
+          renderScenarioList();
+          renderStage();
+        });
+      }
+    }
+
+    /* =====================================================================
+     * GLOBAL EVENTS
+     * ===================================================================== */
+    document.getElementById("btnResetProgress").addEventListener("click", () => {
+      stopAutoPlay();
+      state.solved = {};
+      state.attempts = 0;
+      state.correctCount = 0;
+      state.streak = 0;
+      state.showFix = false;
+      saveState();
+      renderStats();
+      renderScenarioList();
+      renderStage();
+      showToast("Progress reset");
+    });
+
+    document.getElementById("btnCloseXModal").addEventListener("click", () => {
+      document.getElementById("xModal").classList.remove("open");
+    });
+    document.getElementById("xModal").addEventListener("click", e => {
+      if (e.target.id === "xModal") e.target.classList.remove("open");
+    });
+    document.getElementById("btnCopyXPost").addEventListener("click", () => {
+      copyText(document.getElementById("xPostTextarea").value, "X post draft copied!");
+    });
+
+    document.getElementById("btnShowProPack").addEventListener("click", () => {
+      document.getElementById("proModal").classList.add("open");
+    });
+    document.getElementById("btnCloseProModal").addEventListener("click", () => {
+      document.getElementById("proModal").classList.remove("open");
+    });
+    document.getElementById("proModal").addEventListener("click", e => {
+      if (e.target.id === "proModal") e.target.classList.remove("open");
+    });
+
+    // Keyboard navigation for timeline
+    document.addEventListener("keydown", e => {
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      const s = getActiveScenario();
+      if (s.tier !== "free") return;
+      if (e.key === "ArrowRight" && state.stepIndex < s.steps.length - 1) {
+        stopAutoPlay();
+        state.stepIndex++;
+        renderStage();
+      } else if (e.key === "ArrowLeft" && state.stepIndex > 0) {
+        stopAutoPlay();
+        state.stepIndex--;
+        renderStage();
+      } else if (e.key === "Escape") {
+        document.getElementById("xModal").classList.remove("open");
+        document.getElementById("proModal").classList.remove("open");
+      }
+    });
+
+    // Init
+    renderStats();
+    renderFilters();
+    renderScenarioList();
+    renderStage();
+  </script>
+</body>
+</html>
